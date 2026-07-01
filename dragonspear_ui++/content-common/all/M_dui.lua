@@ -37,8 +37,22 @@ function dui_set_language(lang)
 		updateTable(uiStrings, duiStrings or {})
 		duiStrings = nil -- no longer needed
 
-		-- restore the original function and call it
-		t, __t = __t, nil
+		-- v2.7: engine t() no longer resolves string keys via uiStrings;
+		-- install a shim that restores the pre-2.7 string-lookup behavior.
+		local _engine_t = __t
+		__t = nil
+		function t(s)
+			if s == nil then return "" end
+			if type(s) == "string" then
+				if uiStrings and uiStrings[s] ~= nil then return uiStrings[s] end
+				if PPStrings and PPStrings[s] ~= nil then return PPStrings[s] end
+				if JFStrings and JFStrings[s] ~= nil then return JFStrings[s] end
+				local ok, r = pcall(_engine_t, s)
+				if ok and r ~= nil and r ~= "" then return r end
+				return s
+			end
+			return type(s) == "number" and _engine_t(s) or tostring(s)
+		end
 		return t(...)
 	end
 end
